@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Lyftr Universal Scraper</title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/static/style.css">
+
+  <!-- Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <h1>Lyftr Universal Scraper</h1>
+    <p>Scrape websites using static & JS fallback • View & download structured JSON</p>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <div class="container">
+
+    <!-- INPUT CONTROLS -->
+    <div class="controls">
+      <input
+        id="url"
+        placeholder="https://example.com"
+        autocomplete="off"
+      />
+      <button onclick="scrape()">Scrape</button>
+      <button onclick="download()">Download JSON</button>
+    </div>
+
+    <!-- STATUS -->
+    <div id="status"></div>
+
+    <!-- RESULTS -->
+    <div id="sections"></div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    Built for Lyftr AI – Universal Website Scraper Assignment
+  </div>
+
+<script>
+let lastResult = null;
+
+async function scrape() {
+  const url = document.getElementById("url").value.trim();
+  if (!url) return alert("Please enter a URL");
+
+  document.getElementById("status").innerHTML = "Scraping...";
+  document.getElementById("sections").innerHTML = "";
+
+  try {
+    const res = await fetch("/scrape", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url })
+    });
+
+    lastResult = await res.json();
+    document.getElementById("status").innerHTML = "Scrape Complete!";
+    renderSections(lastResult.sections);
+
+  } catch (err) {
+    document.getElementById("status").innerHTML = "Error scraping the site.";
+    console.error(err);
+  }
+}
+
+function renderSections(sections) {
+  if (!sections || sections.length === 0) {
+    document.getElementById("sections").innerHTML = "<p>No sections found</p>";
+    return;
+  }
+
+  sections.forEach(sec => {
+    const div = document.createElement("div");
+    div.className = "section";
+
+    const headingsHTML = sec.content.headings?.map(h => `<li>${h}</li>`).join("") || "";
+    const linksHTML = sec.content.links?.map(l => `<li><a href="${l.href}" target="_blank">${l.text}</a></li>`).join("") || "";
+    const listsHTML = sec.content.lists?.map(l => `<ul>${l.map(item => `<li>${item}</li>`).join("")}</ul>`).join("") || "";
+    const imagesHTML = sec.content.images?.map(img => `<img src="${img.src}" alt="${img.alt}" />`).join("") || "";
+    const tablesHTML = sec.content.tables?.map(t => {
+      return `<table>${t.map(r => `<tr>${r.map(td => `<td>${td}</td>`).join("")}</tr>`).join("")}</table>`;
+    }).join("") || "";
+
+    div.innerHTML = `
+      <h3 onclick="this.nextElementSibling.classList.toggle('open')">${sec.label}</h3>
+      <div class="content">
+        ${headingsHTML ? `<strong>Headings:</strong><ul>${headingsHTML}</ul>` : ""}
+        ${linksHTML ? `<strong>Links:</strong><ul>${linksHTML}</ul>` : ""}
+        ${listsHTML ? `<strong>Lists:</strong>${listsHTML}` : ""}
+        ${imagesHTML ? `<strong>Images:</strong><div>${imagesHTML}</div>` : ""}
+        ${tablesHTML ? `<strong>Tables:</strong>${tablesHTML}` : ""}
+        <p><strong>Text snippet:</strong> ${sec.content.text}</p>
+      </div>
+    `;
+
+    document.getElementById("sections").appendChild(div);
+  });
+}
+
+function download() {
+  if (!lastResult) return alert("No data to download");
+
+  const blob = new Blob(
+    [JSON.stringify(lastResult, null, 2)],
+    { type: "application/json" }
+  );
+
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "scrape-result.json";
+  a.click();
+}
+</script>
+
+</body>
+</html>
